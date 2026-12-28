@@ -1,6 +1,6 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { v4: uuid } = require('crypto');
+const { v4: uuid } = require('uuid');
 const db = require('../db/connection');
 const { signToken } = require('../utils/jwt');
 const { requireAuth } = require('../middleware/auth');

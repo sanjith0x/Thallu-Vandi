@@ -8,7 +8,7 @@ router.use(requireAuth);
 
 function getCart(userId) {
   const rows = db.prepare(`
-    SELECT ci.product_id, ci.quantity, p.name, p.emoji, p.unit, p.price_cents,
+    SELECT ci.product_id, ci.quantity, p.name, p.emoji, p.unit, p.price_cents, p.khata_eligible,
            v.id AS vendor_id, v.business_name AS vendor_name, i.stock_qty
     FROM cart_items ci
     JOIN products p ON p.id = ci.product_id
@@ -23,6 +23,7 @@ function getCart(userId) {
     emoji: r.emoji,
     unit: r.unit,
     priceCents: r.price_cents,
+    khataEligible: !!r.khata_eligible,
     quantity: r.quantity,
     lineTotalCents: r.price_cents * r.quantity,
     vendor: { id: r.vendor_id, name: r.vendor_name },

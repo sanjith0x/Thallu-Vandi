@@ -71,6 +71,14 @@ async function api(path, { method = 'GET', body, auth = false } = {}) {
 /* ---------------- FORMAT HELPERS ---------------- */
 const fmtCents = c => "₹" + (c/100).toFixed(2);
 const fmt = n => "₹" + n.toFixed(2);
+function esc(val){
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 /* ============================================================
    DATA LOADING
@@ -386,7 +394,7 @@ function renderCartUI(){
     state.khataOn = false;
   } else {
     const vendor = items[0].vendor;
-    const eligibleItems = state.products.filter(p => items.some(i=>i.productId===p.id)).every(p => p.khataEligible);
+    const eligibleItems = items.every(i => i.khataEligible);
     const k = khataStateFor(vendor.id);
 
     if(!eligibleItems){
@@ -750,6 +758,147 @@ function showToast(msg){
   t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(()=> t.classList.remove('show'), 2400);
+}
+
+/* ============================================================
+   PRODUCT & VENDOR DETAIL MODALS + REVIEWS
+   ============================================================ */
+function closeDetail(){
+  document.getElementById('detailModal')?.classList.remove('open');
+  document.getElementById('detailOverlay')?.classList.remove('open');
+}
+
+function renderReviewsSection(type, targetId, reviews){
+  const listHTML = reviews.length === 0
+    ? `<p class="review-comment">No reviews yet. Be the first to share one.</p>`
+    : reviews.map(r => `
+      <div class="review-item">
+        <div class="review-head">
+          <b>${esc(r.author)}</b>
+          <span>${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+        </div>
+        ${r.comment ? `<div class="review-comment">${esc(r.comment)}</div>` : ''}
+      </div>
+    `).join('');
+
+  const formHTML = state.user
+    ? `<form class="review-form" onsubmit="submitReview(event, '${type}', '${targetId}')">
+         <select id="reviewRating">
+           <option value="5">5 ★ — Excellent</option>
+           <option value="4">4 ★ — Good</option>
+           <option value="3">3 ★ — Okay</option>
+           <option value="2">2 ★ — Below average</option>
+           <option value="1">1 ★ — Poor</option>
+         </select>
+         <textarea id="reviewComment" maxlength="500" placeholder="Write a short review (optional)"></textarea>
+         <button class="primary-btn" type="submit">Post review</button>
+       </form>`
+    : `<p class="review-comment" style="margin-top:10px;"><b style="color:var(--marigold);cursor:pointer;" onclick="closeDetail(); openLogin()">Log in</b> to leave a review.</p>`;
+
+  return `
+    <div class="detail-section-title">Reviews (${reviews.length})</div>
+    <div>${listHTML}</div>
+    ${formHTML}
+  `;
+}
+
+async function openProductDetail(productId){
+  const body = document.getElementById('detailBody');
+  if (!body) return;
+  body.innerHTML = `<p class="detail-meta">Loading product…</p>`;
+  document.getElementById('detailModal').classList.add('open');
+  document.getElementById('detailOverlay').classList.add('open');
+
+  try {
+    const [prodRes, revRes] = await Promise.all([
+      api(`/api/products/${encodeURIComponent(productId)}`),
+      api(`/api/products/${encodeURIComponent(productId)}/reviews`)
+    ]);
+    const p = prodRes.data;
+    const sandhaiMatch = state.products.find(x => x.id === p.id)?.sandhai || null;
+    const priceCents = sandhaiMatch ? sandhaiMatch.sandhaiPriceCents : p.priceCents;
+    const oldCents = sandhaiMatch ? p.priceCents : p.compareAtPriceCents;
+
+    body.innerHTML = `
+      <div class="detail-hero" ${p.imageUrl ? `style="background-image:url('${esc(p.imageUrl)}');"` : ''}>${p.imageUrl ? '' : esc(p.emoji)}</div>
+      <div class="card-vendor" style="cursor:pointer; margin-bottom:6px;" onclick="openVendorDetail('${esc(p.vendor.id)}')"><span class="dot"></span>${esc(p.vendor.name)}</div>
+      <h3 class="detail-title">${esc(p.name)}</h3>
+      <div class="detail-meta">${esc(p.unit)} · ★ ${p.rating} · ${p.stock} in stock ${p.khataEligible ? '· Khata OK' : ''}</div>
+      ${p.description ? `<p class="detail-desc">${esc(p.description)}</p>` : ''}
+      <div class="detail-actions">
+        <div class="price-block">
+          <span class="price" style="font-size:20px;">${fmtCents(priceCents)}</span>
+          ${oldCents ? `<span class="price-old">${fmtCents(oldCents)}</span>` : ''}
+        </div>
+        <button class="primary-btn" style="width:auto; padding:10px 18px; margin:0;" onclick="addToCart('${esc(p.id)}')">Add to cart</button>
+      </div>
+      ${renderReviewsSection('PRODUCT', p.id, revRes.data || [])}
+    `;
+  } catch (e) {
+    body.innerHTML = `<p class="detail-desc">${esc(e.message)}</p>`;
+  }
+}
+
+async function openVendorDetail(vendorId){
+  const body = document.getElementById('detailBody');
+  if (!body) return;
+  body.innerHTML = `<p class="detail-meta">Loading shop…</p>`;
+  document.getElementById('detailModal').classList.add('open');
+  document.getElementById('detailOverlay').classList.add('open');
+
+  try {
+    const [vendorRes, revRes] = await Promise.all([
+      api(`/api/vendors/${encodeURIComponent(vendorId)}`),
+      api(`/api/vendors/${encodeURIComponent(vendorId)}/reviews`)
+    ]);
+    const v = vendorRes.data;
+    const avgTxt = v.averageRating ? `★ ${Number(v.averageRating).toFixed(1)} (${v.reviewCount})` : 'No ratings yet';
+    const prodsHTML = (v.products || []).map(p => `
+      <div class="detail-product-row" onclick="openProductDetail('${esc(p.id)}')">
+        <div class="info">
+          <span style="font-size:22px;">${esc(p.emoji)}</span>
+          <div>
+            <b>${esc(p.name)}</b>
+            <span>${esc(p.unit)} · ${p.stock} in stock</span>
+          </div>
+        </div>
+        <span class="price">${fmtCents(p.priceCents)}</span>
+      </div>
+    `).join('');
+
+    body.innerHTML = `
+      <div class="detail-hero" ${v.imageUrl ? `style="background-image:url('${esc(v.imageUrl)}');"` : ''}>${v.imageUrl ? '' : esc(v.emoji)}</div>
+      <h3 class="detail-title">${esc(v.businessName)}</h3>
+      <div class="detail-meta">● ${v.status === 'ONLINE' ? `Open · closes ${formatTime(v.closingTime)}` : esc(v.status)} · ${avgTxt} ${v.khataEnabled ? '· Khata available' : ''}</div>
+      ${v.khataEnabled ? `<div style="margin-bottom:16px;">${khataTagHTML(v)}</div>` : ''}
+      <div class="detail-section-title">Products (${(v.products || []).length})</div>
+      <div class="detail-product-list">${prodsHTML || '<p class="review-comment">No products listed yet.</p>'}</div>
+      ${renderReviewsSection('VENDOR', v.id, revRes.data || [])}
+    `;
+  } catch (e) {
+    body.innerHTML = `<p class="detail-desc">${esc(e.message)}</p>`;
+  }
+}
+
+async function submitReview(event, type, targetId){
+  event.preventDefault();
+  const rating = Number(document.getElementById('reviewRating')?.value);
+  const comment = (document.getElementById('reviewComment')?.value || '').trim();
+  const endpoint = type === 'PRODUCT'
+    ? `/api/products/${encodeURIComponent(targetId)}/reviews`
+    : `/api/vendors/${encodeURIComponent(targetId)}/reviews`;
+  try {
+    await api(endpoint, { method:'POST', auth:true, body:{ rating, comment } });
+    showToast('Review posted');
+    if (type === 'PRODUCT') {
+      await openProductDetail(targetId);
+      await loadProducts();
+    } else {
+      await openVendorDetail(targetId);
+    }
+  } catch (e) {
+    showToast(e.message);
+  }
 }
 
 /* ============================================================

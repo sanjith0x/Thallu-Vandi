@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Environment variables (keep .env.example committed)
+.env
+.env.local
+.env.*.local
+
+# SQLite database & WAL files
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db

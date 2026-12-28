@@ -454,6 +454,41 @@
   .success-check p{ font-size:13px; color:var(--cream); font-weight:600; }
   .success-check span{ font-size:11.5px; color:var(--slate); }
 
+  /* ---------- detail modal (product / vendor) ---------- */
+  .detail-modal{ width:520px; max-height:86vh; overflow-y:auto; padding:24px; }
+  .detail-hero{
+    height:180px; border-radius:12px; background:var(--ink); border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; font-size:56px;
+    background-size:cover; background-position:center; margin-bottom:16px;
+  }
+  .detail-title{ font-size:22px; font-weight:600; margin-bottom:4px; }
+  .detail-meta{ font-size:12.5px; color:var(--slate); margin-bottom:10px; }
+  .detail-desc{ font-size:13.5px; color:var(--cream); line-height:1.55; opacity:.9; margin-bottom:16px; }
+  .detail-actions{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-bottom:16px; }
+  .detail-section-title{ font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--slate); margin-bottom:10px; }
+  .detail-product-list{ display:flex; flex-direction:column; gap:8px; margin-bottom:18px; }
+  .detail-product-row{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer;
+  }
+  .detail-product-row:hover{ border-color:var(--marigold); }
+  .detail-product-row .info{ display:flex; align-items:center; gap:10px; min-width:0; }
+  .detail-product-row b{ font-size:13px; display:block; }
+  .detail-product-row span{ font-size:11.5px; color:var(--slate); }
+  .review-item{ border-bottom:1px solid var(--line); padding:10px 0; }
+  .review-item:last-child{ border-bottom:none; }
+  .review-head{ display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px; }
+  .review-head b{ color:var(--cream); }
+  .review-head span{ color:var(--marigold); font-family:'JetBrains Mono'; }
+  .review-comment{ font-size:12.5px; color:var(--slate); line-height:1.45; }
+  .review-form{ display:flex; flex-direction:column; gap:8px; margin-top:12px; padding-top:12px; border-top:1px dashed var(--line); }
+  .review-form select, .review-form textarea{
+    background:var(--ink); border:1px solid var(--line); color:var(--cream);
+    border-radius:8px; padding:8px 10px; font-family:'Inter',sans-serif; font-size:13px; outline:none;
+  }
+  .review-form textarea{ resize:vertical; min-height:60px; }
+  .review-form select:focus, .review-form textarea:focus{ border-color:var(--marigold); }
+
   /* toast */
   .toast{
     position:fixed; bottom:26px; left:50%; transform:translate(-50%,20px); background:var(--cream); color:var(--ink);
@@ -557,7 +592,7 @@
       <div class="flame">🔥</div>
       <div>
         <h3>Evening Veggie Rush Sandhai</h3>
-        <p>Ringfenced stock at flash prices — reverts the moment the timer hits zero.</p>
+        <p id="sandhaiWindowLabel">Ringfenced stock at flash prices — reverts the moment the timer hits zero.</p>
       </div>
     </div>
     <div class="countdown" id="countdown"></div>
@@ -656,6 +691,13 @@
     <p id="loginSuccessMsg">Welcome back, Karthik</p>
     <span>Signed in securely</span>
   </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="overlay" id="detailOverlay" onclick="closeDetail()"></div>
+<div class="modal detail-modal" id="detailModal">
+  <button class="modal-close" onclick="closeDetail()">✕</button>
+  <div id="detailBody"></div>
 </div>
 
 <div class="toast" id="toast"></div>
